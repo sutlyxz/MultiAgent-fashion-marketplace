@@ -30,6 +30,8 @@ export interface Product {
   color?: string;
   isActive?: boolean;
   sellerId?: string;
+  storeName?: string;
+  sellerName?: string;
   variants?: ProductVariant[];
 }
 

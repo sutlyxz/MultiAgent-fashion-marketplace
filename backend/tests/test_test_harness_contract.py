@@ -15,17 +15,27 @@ import sys
 
 import pytest
 
-# Ensure backend directory is in sys.path
+# Ensure backend and tests directory are in sys.path
 BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
-if BACKEND_DIR not in sys.path:
-    sys.path.insert(0, BACKEND_DIR)
+TESTS_DIR = os.path.normpath(os.path.dirname(__file__))
+for path_dir in (BACKEND_DIR, TESTS_DIR):
+    if path_dir not in sys.path:
+        sys.path.insert(0, path_dir)
 
-from tests.postgres_test_harness import (
-    ALLOWED_TEST_DATABASE_NAME,
-    TABLES_IN_CLEANUP_ORDER,
-    DatabaseSafetyError,
-    validate_test_database_url,
-)
+try:
+    from postgres_test_harness import (
+        ALLOWED_TEST_DATABASE_NAME,
+        TABLES_IN_CLEANUP_ORDER,
+        DatabaseSafetyError,
+        validate_test_database_url,
+    )
+except ImportError:
+    from tests.postgres_test_harness import (
+        ALLOWED_TEST_DATABASE_NAME,
+        TABLES_IN_CLEANUP_ORDER,
+        DatabaseSafetyError,
+        validate_test_database_url,
+    )
 
 
 EXPECTED_TABLE_SET = {

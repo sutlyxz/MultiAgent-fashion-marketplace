@@ -99,6 +99,25 @@ def become_seller(
     return _format_user(user)
 
 
+@router.get("/public/{seller_id}")
+def get_public_seller(
+    seller_id: str,
+    db: Session = Depends(get_db),
+):
+    """Retrieve public atelier / store details for a seller."""
+    user = db.get(User, seller_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Seller not found",
+        )
+    return {
+        "id": user.id,
+        "name": user.name,
+        "store_name": user.store_name or user.name,
+    }
+
+
 def format_claim(claim: Claim) -> Dict[str, Any]:
     return {
         "id": claim.id,

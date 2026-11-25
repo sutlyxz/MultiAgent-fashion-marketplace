@@ -58,7 +58,7 @@ export function SiteLayout() {
             >
               Profile
             </NavLink>
-            {user?.role === "seller" && (
+            {(user?.role === "seller" || Boolean(user?.storeName)) && (
               <NavLink
                 to="/seller/products"
                 className={({ isActive }) =>
@@ -184,7 +184,7 @@ export function SiteLayout() {
             >
               Profile
             </NavLink>
-            {user?.role === "seller" && (
+            {(user?.role === "seller" || Boolean(user?.storeName)) && (
               <NavLink
                 to="/seller/products"
                 onClick={() => setMobileMenuOpen(false)}

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_seller, get_optional_current_user
 from app.db_connection import get_db
-from app.models import CheckoutSession, OrderItem, Product, Stock
+from app.models import CheckoutSession, OrderItem, Product, Stock, User
 from app.schemas import (
     CATEGORIES,
     ProductCreateRequest,
@@ -21,8 +21,18 @@ from app.schemas import (
 router = APIRouter(prefix="/products", tags=["Products"])
 
 
-def _format_product(p: Product) -> dict:
+def _format_product(p: Product, db: Optional[Session] = None) -> dict:
     """Format a SQLAlchemy Product model instance to match ProductResponse schema."""
+    seller = getattr(p, "seller", None)
+    if seller is None and getattr(p, "seller_id", None) and db is not None:
+        try:
+            seller = db.get(User, p.seller_id)
+        except Exception:
+            pass
+
+    store_name = getattr(seller, "store_name", None) or getattr(seller, "name", None)
+    seller_name = getattr(seller, "name", None)
+
     return {
         "id": p.id,
         "name": p.name,
@@ -31,6 +41,8 @@ def _format_product(p: Product) -> dict:
         "stock_quantity": p.stock_quantity,
         "category": p.category,
         "seller_id": p.seller_id,
+        "store_name": store_name,
+        "seller_name": seller_name,
         "is_active": p.is_active,
         "image_url": getattr(p, "image_url", None),
         "color": getattr(p, "color", None),
@@ -61,7 +73,7 @@ def list_products(
 ):
     stmt = (
         select(Product)
-        .options(selectinload(Product.stocks))
+        .options(selectinload(Product.stocks), selectinload(Product.seller))
         .where(Product.is_active == True)
     )
 
@@ -99,7 +111,7 @@ def list_products(
             stmt = stmt.order_by(Product.price.asc(), Product.id.asc())
 
     products = db.scalars(stmt).all()
-    return [_format_product(p) for p in products]
+    return [_format_product(p, db) for p in products]
 
 
 @router.post("", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
@@ -149,7 +161,9 @@ def create_product(
 
     db.commit()
     db.refresh(new_product)
-    return _format_product(new_product)
+    seller = db.get(User, current_seller["id"])
+    new_product.seller = seller
+    return _format_product(new_product, db)
 
 
 @router.get("/seller/me", response_model=List[ProductResponse])
@@ -159,12 +173,12 @@ def list_seller_products(
 ):
     stmt = (
         select(Product)
-        .options(selectinload(Product.stocks))
+        .options(selectinload(Product.stocks), selectinload(Product.seller))
         .where(Product.seller_id == current_seller["id"])
         .order_by(Product.name.asc(), Product.id.asc())
     )
     products = db.scalars(stmt).all()
-    return [_format_product(p) for p in products]
+    return [_format_product(p, db) for p in products]
 
 
 @router.get("/check-stock", response_model=StockCheckResponse)
@@ -214,7 +228,7 @@ def get_product(
 ):
     stmt = (
         select(Product)
-        .options(selectinload(Product.stocks))
+        .options(selectinload(Product.stocks), selectinload(Product.seller))
         .where(Product.id == id)
     )
     product = db.scalar(stmt)
@@ -224,7 +238,7 @@ def get_product(
             detail="Product not found",
         )
 
-    return _format_product(product)
+    return _format_product(product, db)
 
 
 @router.patch("/{id}", response_model=ProductResponse)
@@ -237,7 +251,7 @@ def update_product(
 ):
     stmt = (
         select(Product)
-        .options(selectinload(Product.stocks))
+        .options(selectinload(Product.stocks), selectinload(Product.seller))
         .where(Product.id == id)
     )
     product = db.scalar(stmt)
@@ -363,8 +377,8 @@ def update_product(
     # Re-query with refreshed stocks
     stmt = (
         select(Product)
-        .options(selectinload(Product.stocks))
+        .options(selectinload(Product.stocks), selectinload(Product.seller))
         .where(Product.id == id)
     )
     product = db.scalar(stmt)
-    return _format_product(product)
+    return _format_product(product, db)

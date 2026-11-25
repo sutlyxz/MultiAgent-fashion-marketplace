@@ -327,9 +327,10 @@ export function MarketplaceProvider({ children }: PropsWithChildren) {
     if (typeof input === "string") {
       throw new Error("Please complete the registration form.");
     }
-    const res = await authService.register(input);
-    setToken(res.token);
-    setUser(res.user);
+    await authService.register(input);
+    authService.clearSession();
+    setToken(null);
+    setUser(null);
   }, []);
 
   const updateUser = useCallback(async (updates: Partial<MockUser>) => {

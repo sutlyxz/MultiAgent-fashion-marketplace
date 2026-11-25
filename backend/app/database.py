@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import List, Dict, Any, Mapping, Optional
 import threading
@@ -36,16 +36,16 @@ class Database:
             "email": "seller@fashion.com",
             "password_hash": "$2b$12$eImiTXuWVxfM37uY4JANjOL.oMqp7OUMyY1Zp980SBv3Wp63ZpP6q",
             "role": "seller",
-            "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc),
+            "updated_at": datetime.now(timezone.utc)
         })
         self.users.append({
             "id": buyer_id,
             "email": "buyer@fashion.com",
             "password_hash": "$2b$12$eImiTXuWVxfM37uY4JANjOL.oMqp7OUMyY1Zp980SBv3Wp63ZpP6q",
             "role": "buyer",
-            "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc),
+            "updated_at": datetime.now(timezone.utc)
         })
 
         tag1_id = "88888888-8888-8888-8888-888888888888"
@@ -53,7 +53,7 @@ class Database:
             "id": tag1_id,
             "seller_id": seller_id,
             "name": "VIP Buyer",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
 
 db = Database()
@@ -149,10 +149,10 @@ def verify_payment_and_decrement_stock(
 
         if insufficient_stock_ids:
             order["status"] = "MANUAL_RESOLUTION_REQUIRED"
-            order["updated_at"] = datetime.utcnow()
+            order["updated_at"] = datetime.now(timezone.utc)
             payment["slip_status"] = "VERIFIED"
             payment["verification_status"] = "VERIFIED"
-            payment["verified_at"] = datetime.utcnow()
+            payment["verified_at"] = datetime.now(timezone.utc)
             payment["verification_reference"] = verification_result.get("reference")
             return {
                 "success": False,
@@ -164,7 +164,7 @@ def verify_payment_and_decrement_stock(
             stock = next((s for s in db.stocks if s["id"] == item["stock_id"]), None)
             if stock:
                 stock["available_quantity"] -= item["quantity"]
-                stock["updated_at"] = datetime.utcnow()
+                stock["updated_at"] = datetime.now(timezone.utc)
 
             product = next((p for p in db.products if p["id"] == item["product_id"]), None)
             if product:
@@ -172,11 +172,11 @@ def verify_payment_and_decrement_stock(
 
         payment["slip_status"] = "VERIFIED"
         payment["verification_status"] = "VERIFIED"
-        payment["verified_at"] = datetime.utcnow()
+        payment["verified_at"] = datetime.now(timezone.utc)
         payment["verification_reference"] = verification_result.get("reference")
 
         order["status"] = "PAID"
-        order["updated_at"] = datetime.utcnow()
+        order["updated_at"] = datetime.now(timezone.utc)
 
         shipment_id = str(uuid.uuid4())
         db.shipments.append({
@@ -185,7 +185,7 @@ def verify_payment_and_decrement_stock(
             "carrier_name": "FashionExpress",
             "tracking_number": f"FE-{uuid.uuid4().hex[:10].upper()}",
             "status": "PREPARING",
-            "estimated_delivery": datetime.utcnow() + timedelta(days=3)
+            "estimated_delivery": datetime.now(timezone.utc) + timedelta(days=3)
         })
 
         return {
@@ -196,6 +196,6 @@ def verify_payment_and_decrement_stock(
                 "receipt_id": f"REC-{uuid.uuid4().hex[:8].upper()}",
                 "order_id": order_id,
                 "amount": float(order["total_amount"]),
-                "issued_at": datetime.utcnow().isoformat()
+                "issued_at": datetime.now(timezone.utc).isoformat()
             }
         }

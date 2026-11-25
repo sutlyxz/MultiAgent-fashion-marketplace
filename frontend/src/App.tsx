@@ -10,6 +10,7 @@ import {
   NotFoundPage,
   OrderDetailPage,
   OrderSuccessPage,
+  OrderTrackingPage,
   PaymentPage,
   ProductDetailPage,
   ProductsPage,
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="order-success" element={<OrderSuccessPage />} />
             <Route path="account/orders" element={<MyOrdersPage />} />
             <Route path="account/orders/:orderId" element={<OrderDetailPage />} />
+            <Route path="account/orders/:orderId/track" element={<OrderTrackingPage />} />
             <Route path="account/orders/:orderId/pay" element={<PaymentPage />} />
             <Route path="account/profile" element={<ProfilePage />} />
             <Route path="seller" element={<SellerProductsPage />} />

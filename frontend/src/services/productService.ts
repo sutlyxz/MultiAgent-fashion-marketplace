@@ -36,10 +36,21 @@ export function mapApiProduct(item: any): Product {
       ? rawStock
       : 0;
 
+  const rawStore = item.store_name || item.storeName;
+  const storeName =
+    (rawStore && rawStore !== "Clothify Atelier" ? rawStore : null) ||
+    (item.designer && item.designer !== "Clothify Atelier" ? item.designer : null) ||
+    (item.seller_name ? `${item.seller_name}'s Boutique` : null) ||
+    (item.sellerName ? `${item.sellerName}'s Boutique` : null) ||
+    "Boutique Store";
+  const sellerName = item.seller_name ?? item.sellerName;
+
   return {
     id: String(item.id ?? ""),
     name: item.name ?? item.title ?? "Untitled Product",
-    designer: item.designer ?? item.store_name ?? "Clothify Atelier",
+    designer: storeName,
+    storeName,
+    sellerName,
     category: item.category ?? "General",
     description: item.description ?? "Thoughtfully crafted fashion piece.",
     price: typeof item.price === "number" ? item.price : parseFloat(item.price || "0"),
@@ -246,5 +257,17 @@ export const productService = {
       // Fallback to configured categories
     }
     return [...MARKETPLACE_CATEGORIES];
+  },
+
+  async getPublicSeller(sellerId: string): Promise<{ id: string; name: string; store_name: string } | null> {
+    const cleanId = sellerId.trim();
+    if (!cleanId) return null;
+    try {
+      const res = await fetch(apiUrl(`/api/seller/public/${encodeURIComponent(cleanId)}`));
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
   },
 };

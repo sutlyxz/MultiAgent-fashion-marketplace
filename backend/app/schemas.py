@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
@@ -28,8 +28,7 @@ class UserResponse(BaseModel):
     name: Optional[str] = None
     store_name: Optional[str] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -54,6 +53,8 @@ class ProductResponse(BaseModel):
     is_active: bool
     image_url: Optional[str] = None
     color: Optional[str] = None
+    store_name: Optional[str] = None
+    seller_name: Optional[str] = None
     variants: Optional[List[StockResponse]] = []
 
 CATEGORIES: List[str] = [

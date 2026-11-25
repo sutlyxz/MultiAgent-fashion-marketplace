@@ -16,3 +16,5 @@ htmlcov/
 # Local database backups
 backups/
 *.dump
+testsprite_tests/tmp/
+testsprite_tests/tmp/config.json
