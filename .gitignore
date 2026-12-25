@@ -1,20 +1,43 @@
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.venv/
+# Secrets & Env
 .env
-.venv/
-.coverage
-htmlcov/
-.DS_Store
-.agent_runs/
+.env.local
+.env.*.local
+frontend/.env
+frontend/.env.local
+
+# Database backups & local DB
+backups/
+*.dump
+*.sql
+*.sqlite
+*.sqlite3
+*.db
 
 # Ad-hoc backup files
 *.bak
 *.backup*
 
-# Local database backups
-backups/
-*.dump
-testsprite_tests/tmp/
-testsprite_tests/tmp/config.json
+# Python / Backend
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Local testing & agent logs
+testsprite_tests/
+.agent_runs/
+
+# IDE & OS
+.vscode/
+.DS_Store
+Thumbs.db
