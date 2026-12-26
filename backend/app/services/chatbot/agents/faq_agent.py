@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import logging
 import re
+import time
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Protocol
 
-from langchain_core.messages import HumanMessage, SystemMessage
-
-from app.services.chatbot.llm import create_gemini_llm
-from app.services.chatbot.prompts import FAQ_AGENT_PROMPT
 from app.services.chatbot.state import ChatbotState, get_latest_user_message
 
 logger = logging.getLogger(__name__)
@@ -86,6 +84,19 @@ def _tokenize_english(text: str) -> List[str]:
     return re.findall(r"[a-z0-9]{2,}", text.lower())
 
 
+@lru_cache(maxsize=8)
+def _load_parsed_faq_sections(path_str: str, mtime_ns: int) -> List[Dict[str, Any]]:
+    """Read and parse ``faq_policies.md`` once per file path and mtime."""
+    faq_path = Path(path_str)
+    raw = faq_path.read_text(encoding="utf-8")
+    return _parse_markdown_sections(raw, faq_path.name)
+
+
+def clear_faq_cache() -> None:
+    """Clear the cached FAQ policy sections."""
+    _load_parsed_faq_sections.cache_clear()
+
+
 class MarkdownSectionRetriever:
     """Simple, deterministic retriever backed by ``faq_policies.md``."""
 
@@ -95,18 +106,19 @@ class MarkdownSectionRetriever:
 
     @property
     def sections(self) -> List[Dict[str, Any]]:
-        if self._sections is None:
-            if not self.faq_path.exists():
-                logger.warning("FAQ knowledge base file not found: %s", self.faq_path)
-                self._sections = []
-            else:
-                raw = self.faq_path.read_text(encoding="utf-8")
-                self._sections = _parse_markdown_sections(raw, self.faq_path.name)
+        if not self.faq_path.exists():
+            logger.warning("FAQ knowledge base file not found: %s", self.faq_path)
+            self._sections = []
+            return self._sections
+
+        mtime_ns = self.faq_path.stat().st_mtime_ns
+        self._sections = _load_parsed_faq_sections(str(self.faq_path.resolve()), mtime_ns)
         return self._sections
 
     def reload(self) -> None:
         """Clear cached sections so updates to the Markdown file take effect."""
         self._sections = None
+        clear_faq_cache()
 
     def search(self, query: str, top_k: int = 2) -> List[Dict[str, Any]]:
         """Score sections by keyword substring matches (works for Thai & English)."""
@@ -162,8 +174,8 @@ def _format_retrieval_fallback(query: str, matches: List[Dict[str, Any]]) -> str
     if not matches:
         if thai:
             return (
-                "ขออภัย ขณะนี้ยังไม่มีข้อมูลนโยบายที่ตรงกับคำถามนี้ในเอกสาร FAQ ของ Clothify "
-                "กรุณาติดต่อฝ่ายสนับสนุนลูกค้าเพื่อรับข้อมูลที่ยืนยันแล้ว"
+                "ขอโทษนะงับ ตอนนี้ยูซุยังไม่พบข้อมูลนโยบายที่ตรงกับคำถามนี้ในเอกสาร FAQ ของ Clothify ค้าบ\n"
+                "นุดติดต่อฝ่ายสนับสนุนลูกค้าเพื่อรับข้อมูลที่ยืนยันแล้วได้เลยน้าค้าบ"
             )
         return (
             "We could not find a matching policy in Clothify's current FAQ documentation. "
@@ -171,10 +183,11 @@ def _format_retrieval_fallback(query: str, matches: List[Dict[str, Any]]) -> str
         )
 
     parts: List[str] = []
-    header = "ข้อมูลจากนโยบายของ Clothify:" if thai else "From Clothify's policy documentation:"
+    header = "ข้อมูลจากนโยบายของ Clothify น้าค้าบ:" if thai else "From Clothify's policy documentation:"
     parts.append(header)
     for item in matches:
-        parts.append(f"\n**{item['title']}**\n{item['content']}\n(Source: {item['source']} — {item['title']})")
+        clean_content = item["content"].replace("**", "")
+        parts.append(f"\n{item['title']}\n{clean_content}\n(Source: {item['source']} — {item['title']})")
     return "\n".join(parts).strip()
 
 
@@ -189,56 +202,35 @@ def faq_agent_node(
     state: ChatbotState,
     retriever: Optional[KnowledgeRetriever] = None,
 ) -> Dict[str, Any]:
-    """Retrieve relevant FAQ policy excerpts and produce a grounded response."""
+    """Retrieve relevant FAQ policy excerpts and return structured matches.
+
+    Does not invoke an LLM inside the sub-agent so the Supervisor synthesizer
+    can perform a single grounded LLM call when live Gemini mode is active.
+    """
+    t_start = time.perf_counter()
     query = get_latest_user_message(state.get("messages"))
     active_retriever = retriever or default_faq_retriever
     matches = active_retriever.search(query, top_k=2)
 
-    llm = create_gemini_llm(temperature=0.1)
-    llm_mode = "fallback_no_key"
-    answer: str
-
-    if llm is not None and matches:
-        context_block = "\n\n".join(
-            f"[{m['title']}]\n{m['content']}" for m in matches
-        )
-        try:
-            llm_reply = llm.invoke(
-                [
-                    SystemMessage(content=FAQ_AGENT_PROMPT),
-                    HumanMessage(
-                        content=(
-                            f"Customer question: {query}\n\n"
-                            f"Retrieved policy excerpts:\n{context_block}"
-                        )
-                    ),
-                ]
-            )
-            content = getattr(llm_reply, "content", "")
-            answer = (
-                content.strip()
-                if isinstance(content, str) and content.strip()
-                else _format_retrieval_fallback(query, matches)
-            )
-            llm_mode = "live"
-        except Exception as exc:
-            logger.warning("Gemini FAQ call failed; falling back to retrieval output: %s", exc)
-            answer = _format_retrieval_fallback(query, matches)
-    else:
-        answer = _format_retrieval_fallback(query, matches)
-
+    answer = _format_retrieval_fallback(query, matches)
     sources = [
         {"type": "faq", "title": m["title"], "source": m["source"], "score": m["score"]}
         for m in matches
     ]
 
     suggested_action = _detect_suggested_action(query)
+    elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+    logger.info(
+        "[chatbot.faq] retrieval=%.2fms matches=%d",
+        elapsed_ms,
+        len(matches),
+    )
 
     agent_outputs = dict(state.get("agent_outputs") or {})
     agent_outputs["faq"] = {
         "agent": "faq",
         "status": "answered" if matches else "no_match",
-        "mode": "live" if llm_mode == "live" else "retrieval_only",
+        "mode": "retrieval_only",
         "message": answer,
         "matches": matches,
     }
@@ -246,7 +238,6 @@ def faq_agent_node(
     result: Dict[str, Any] = {
         "agent_outputs": agent_outputs,
         "sources": sources,
-        "llm_mode": llm_mode,
         "requires_auth": False,
     }
     if suggested_action:

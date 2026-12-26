@@ -18,9 +18,34 @@ interface ChatMessage {
 const STORAGE_MESSAGES_KEY = "clothify_chat_messages";
 const STORAGE_SESSION_KEY = "clothify_chat_session_id";
 
-const QUICK_SUGGESTIONS: Array<{ label: string; prompt: string }> = [
-  { label: "ค้นหาสินค้า", prompt: "แนะนำเสื้อเชิ้ตราคาไม่เกิน 1500 บาท" },
-  { label: "เช็กสต็อก", prompt: "Do you have a black jacket in size M?" },
+const QUICK_SUGGESTIONS: Array<{
+  label: string;
+  prompt: string;
+  instantReply?: {
+    content: string;
+    suggestedAction?: string;
+    agentUsed?: string;
+  };
+}> = [
+  {
+    label: "ค้นหาสินค้า",
+    prompt: "ค้นหาสินค้า",
+    instantReply: {
+      content:
+        "ยูซุยินดีช่วยค้นหาสินค้าค้าบ\nนุดพิมพ์ประเภทสินค้า สี หรือช่วงราคา\nที่สนใจได้เยย",
+      suggestedAction: "BROWSE_CATALOG",
+      agentUsed: "product",
+    },
+  },
+  {
+    label: "เช็กสต็อก",
+    prompt: "เช็กสต็อก",
+    instantReply: {
+      content:
+        "ยูซุจะเช็กสต็อกแบบเรียลไทม์ให้เลยค้าบ\nนุดพิมพ์ชื่อสินค้า พร้อมสีหรือไซซ์\nที่ต้องการเช็กมาเลยน้าบ",
+      agentUsed: "product",
+    },
+  },
   { label: "เช็กออเดอร์", prompt: "เช็กสถานะออเดอร์ของฉันให้หน่อย" },
   { label: "นโยบายการจัดส่ง", prompt: "จัดส่งมาตรฐานใช้เวลากี่วัน" },
 ];
@@ -196,6 +221,31 @@ export function ChatWidget() {
     }
   };
 
+  const handleQuickTopic = (item: (typeof QUICK_SUGGESTIONS)[number]) => {
+    if (!item.instantReply) {
+      void submitMessage(item.prompt);
+      return;
+    }
+    if (isLoading) return;
+
+    const now = new Date().toISOString();
+    const userMsg: ChatMessage = {
+      id: createId("user"),
+      role: "user",
+      content: item.prompt,
+      timestamp: now,
+    };
+    const botMsg: ChatMessage = {
+      id: createId("bot"),
+      role: "assistant",
+      content: item.instantReply.content,
+      timestamp: now,
+      agentUsed: item.instantReply.agentUsed,
+      suggestedAction: item.instantReply.suggestedAction,
+    };
+    setMessages((prev) => [...prev, userMsg, botMsg]);
+  };
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     void submitMessage(input);
@@ -213,14 +263,16 @@ export function ChatWidget() {
         >
           {/* Header */}
           <header className="flex items-center justify-between border-b border-borderIvory bg-white/95 px-5 py-4">
-            <div>
-              <p className="font-display text-lg font-medium uppercase tracking-[0.18em] text-ink">
-                Clothify Concierge
-              </p>
-              <div className="mt-0.5 flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-[0.16em] text-ink/55">
-                  Client Care · TH / EN
-                </span>
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/yuzu-avatar.png"
+                alt="Yuzu"
+                className="h-8 w-8 shrink-0 rounded-full border border-borderIvory bg-white object-cover"
+              />
+              <div className="flex items-center gap-2 min-w-0">
+                <p className="font-display text-lg font-medium uppercase tracking-[0.18em] text-ink">
+                  YUZU
+                </p>
                 {showMockBanner && (
                   <span
                     className="border border-borderIvory bg-paper px-1.5 py-0.5 text-[9px] uppercase tracking-[0.14em] text-ink/60"
@@ -260,11 +312,10 @@ export function ChatWidget() {
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-paper">
             {messages.length === 0 && (
               <div className="space-y-4 py-2">
-                <div className="border border-borderIvory bg-white px-4 py-3.5 text-sm leading-relaxed text-ink">
+                <div className="h-auto w-full border border-borderIvory bg-white px-5 py-5 text-sm leading-[1.8] tracking-normal text-ink">
                   <p className="eyebrow mb-1.5 text-ink/50">Welcome</p>
-                  <p>
-                    สวัสดีครับ/ค่ะ ยินดีต้อนรับสู่ Clothify Concierge สามารถสอบถามเรื่องสินค้า สต็อก สถานะคำสั่งซื้อ
-                    หรือนโยบายร้านค้าได้ทั้งภาษาไทยและอังกฤษ
+                  <p className="break-words">
+                    สวัสดีค้าบ นี่ยูซุเองน้า นุดสามารถสอบถามเรื่องสินค้า สต็อก สถานะคำสั่งซื้อ หรือนโยบายร้านค้าทั้งภาษาไทยและอังกฤษกับเค้าได้เลยนะงับ
                   </p>
                 </div>
 
@@ -277,7 +328,7 @@ export function ChatWidget() {
                       <button
                         key={item.label}
                         type="button"
-                        onClick={() => void submitMessage(item.prompt)}
+                        onClick={() => handleQuickTopic(item)}
                         className="border border-borderIvory bg-white/90 px-3 py-1.5 text-xs text-ink/85 transition hover:border-ink hover:text-ink"
                       >
                         {item.label}
@@ -297,108 +348,132 @@ export function ChatWidget() {
               return (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
+                  className={
+                    isUser
+                      ? "flex flex-col items-end"
+                      : "flex items-start gap-2.5"
+                  }
                 >
+                  {!isUser && (
+                    <img
+                      src="/yuzu-avatar.png"
+                      alt="Yuzu"
+                      className="mt-0.5 h-7 w-7 shrink-0 rounded-full border border-borderIvory bg-white object-cover"
+                    />
+                  )}
                   <div
-                    className={`max-w-[88%] whitespace-pre-wrap px-4 py-3 text-[13px] leading-relaxed ${
+                    className={
                       isUser
-                        ? "bg-ink text-paper"
-                        : msg.isError
-                          ? "border border-clay/50 bg-white text-ink"
-                          : "border border-borderIvory bg-white text-ink"
-                    }`}
+                        ? "flex max-w-[88%] flex-col items-end"
+                        : "flex min-w-0 flex-1 flex-col items-start"
+                    }
                   >
-                    {msg.content}
-                  </div>
-
-                  {/* Action button for unauthenticated order queries */}
-                  {!isUser && needsSignIn && (
-                    <Link
-                      to="/login"
-                      onClick={() => setIsOpen(false)}
-                      className="mt-2 inline-flex items-center gap-1.5 border border-ink bg-ink px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-paper transition hover:bg-[#383a34]"
+                    <div
+                      className={`max-w-[92%] whitespace-pre-line px-4 py-3 text-[13px] leading-[1.8] ${
+                        isUser
+                          ? "max-w-full bg-ink text-paper"
+                          : msg.isError
+                            ? "border border-clay/50 bg-white text-ink"
+                            : "border border-borderIvory bg-white text-ink"
+                      }`}
                     >
-                      <span>Sign In / เข้าสู่ระบบ</span>
-                      <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                      </svg>
-                    </Link>
-                  )}
-
-                  {/* Subtle contextual links */}
-                  {!isUser && !needsSignIn && msg.suggestedAction === "BROWSE_CATALOG" && (
-                    <Link
-                      to="/products"
-                      onClick={() => setIsOpen(false)}
-                      className="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-ink/70 underline underline-offset-4 transition hover:text-ink"
-                    >
-                      Browse Shop
-                    </Link>
-                  )}
-                  {!isUser && !needsSignIn && msg.suggestedAction === "VIEW_MY_ORDERS" && (
-                    <Link
-                      to="/account/orders"
-                      onClick={() => setIsOpen(false)}
-                      className="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-ink/70 underline underline-offset-4 transition hover:text-ink"
-                    >
-                      View My Orders
-                    </Link>
-                  )}
-
-                  {/* Subtle metadata: agent label + sources */}
-                  {!isUser && (agentLabel || (msg.sources && msg.sources.length > 0)) && (
-                    <div className="mt-1.5 flex max-w-[90%] flex-wrap items-center gap-1.5 text-[10px] text-ink/55">
-                      {agentLabel && (
-                        <span className="border border-borderIvory/80 bg-white/70 px-1.5 py-0.5 uppercase tracking-[0.14em]">
-                          {agentLabel}
-                        </span>
-                      )}
-                      {msg.sources?.map((src, idx) => {
-                        const key = `${msg.id}-src-${idx}`;
-                        if (src.type === "product" && src.product_id) {
-                          return (
-                            <Link
-                              key={key}
-                              to={`/products/${src.product_id}`}
-                              onClick={() => setIsOpen(false)}
-                              className="border border-borderIvory bg-white/80 px-1.5 py-0.5 transition hover:border-ink hover:text-ink"
-                            >
-                              {src.name || "Product"}
-                            </Link>
-                          );
-                        }
-                        if (src.type === "order" && src.order_id) {
-                          return (
-                            <Link
-                              key={key}
-                              to={`/account/orders/${src.order_id}`}
-                              onClick={() => setIsOpen(false)}
-                              className="border border-borderIvory bg-white/80 px-1.5 py-0.5 transition hover:border-ink hover:text-ink"
-                            >
-                              Order #{src.order_id.slice(0, 8)}
-                            </Link>
-                          );
-                        }
-                        if (src.type === "faq" && src.title) {
-                          return (
-                            <span
-                              key={key}
-                              className="border border-borderIvory/70 bg-paper px-1.5 py-0.5 text-ink/60"
-                            >
-                              {src.title}
-                            </span>
-                          );
-                        }
-                        return null;
-                      })}
+                      {msg.content}
                     </div>
-                  )}
+
+                    {/* Action button for unauthenticated order queries */}
+                    {!isUser && needsSignIn && (
+                      <Link
+                        to="/login"
+                        onClick={() => setIsOpen(false)}
+                        className="mt-2 inline-flex items-center gap-1.5 border border-ink bg-ink px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-paper transition hover:bg-[#383a34]"
+                      >
+                        <span>Sign In / เข้าสู่ระบบ</span>
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                        </svg>
+                      </Link>
+                    )}
+
+                    {/* Subtle contextual links */}
+                    {!isUser && !needsSignIn && msg.suggestedAction === "BROWSE_CATALOG" && (
+                      <Link
+                        to="/products"
+                        onClick={() => setIsOpen(false)}
+                        className="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-ink/70 underline underline-offset-4 transition hover:text-ink"
+                      >
+                        Browse Shop
+                      </Link>
+                    )}
+                    {!isUser && !needsSignIn && msg.suggestedAction === "VIEW_MY_ORDERS" && (
+                      <Link
+                        to="/account/orders"
+                        onClick={() => setIsOpen(false)}
+                        className="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-ink/70 underline underline-offset-4 transition hover:text-ink"
+                      >
+                        View My Orders
+                      </Link>
+                    )}
+
+                    {/* Subtle metadata: agent label + sources */}
+                    {!isUser && (agentLabel || (msg.sources && msg.sources.length > 0)) && (
+                      <div className="mt-1.5 flex max-w-[92%] flex-wrap items-center gap-1.5 text-[10px] text-ink/55">
+                        {agentLabel && (
+                          <span className="border border-borderIvory/80 bg-white/70 px-1.5 py-0.5 uppercase tracking-[0.14em]">
+                            {agentLabel}
+                          </span>
+                        )}
+                        {msg.sources?.map((src, idx) => {
+                          const key = `${msg.id}-src-${idx}`;
+                          if (src.type === "product" && src.product_id) {
+                            return (
+                              <Link
+                                key={key}
+                                to={`/products/${src.product_id}`}
+                                onClick={() => setIsOpen(false)}
+                                className="border border-borderIvory bg-white/80 px-1.5 py-0.5 transition hover:border-ink hover:text-ink"
+                              >
+                                {src.name || "Product"}
+                              </Link>
+                            );
+                          }
+                          if (src.type === "order" && src.order_id) {
+                            return (
+                              <Link
+                                key={key}
+                                to={`/account/orders/${src.order_id}`}
+                                onClick={() => setIsOpen(false)}
+                                className="border border-borderIvory bg-white/80 px-1.5 py-0.5 transition hover:border-ink hover:text-ink"
+                              >
+                                Order #{src.order_id.slice(0, 8)}
+                              </Link>
+                            );
+                          }
+                          if (src.type === "faq" && src.title) {
+                            return (
+                              <span
+                                key={key}
+                                className="border border-borderIvory/70 bg-paper px-1.5 py-0.5 text-ink/60"
+                              >
+                                {src.title}
+                              </span>
+                            );
+                          }
+                          return null;
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}
 
             {isLoading && (
-              <div className="flex items-start">
+              <div className="flex items-start gap-2.5">
+                <img
+                  src="/yuzu-avatar.png"
+                  alt="Yuzu"
+                  className="mt-0.5 h-7 w-7 shrink-0 rounded-full border border-borderIvory bg-white object-cover"
+                />
                 <div
                   aria-live="polite"
                   className="inline-flex items-center gap-1.5 border border-borderIvory bg-white px-4 py-3 text-ink/60"

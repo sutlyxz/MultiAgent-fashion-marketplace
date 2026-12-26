@@ -8,7 +8,9 @@ Enforces strict authentication and ownership (IDOR defense):
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from typing import Any, Dict, List, Optional
 
 from langchain_core.runnables import RunnableConfig
@@ -18,6 +20,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Order
 from app.routers.orders import _format_order
 from app.services.chatbot.state import ChatbotState, UserContext, get_latest_user_message
+
+logger = logging.getLogger(__name__)
 
 
 def _is_thai(text: str) -> bool:
@@ -142,14 +146,14 @@ def order_agent_node(
     config: Optional[RunnableConfig] = None,
 ) -> Dict[str, Any]:
     """Enforce authentication & ownership, then query real Order records."""
+    t_start = time.perf_counter()
     query = get_latest_user_message(state.get("messages"))
     user_context = state.get("user_context") or {}
     thai = _is_thai(query)
 
     if not has_verified_user(user_context):
         message = (
-            "เพื่อความเป็นส่วนตัวและความปลอดภัยของข้อมูลคำสั่งซื้อ "
-            "กรุณาเข้าสู่ระบบ (Sign In) ก่อนตรวจสอบสถานะออเดอร์ การชำระเงิน หรือการจัดส่งครับ/ค่ะ"
+            "นุดช่วยเข้าสู่ระบบ (Sign In) ก่อนตรวจสอบสถานะคำสั่งซื้อน้าค้าบ"
             if thai
             else "To protect your privacy and order details, please sign in before checking "
             "order status, payment verification, or shipment tracking."
@@ -160,6 +164,8 @@ def order_agent_node(
             "status": "auth_required",
             "message": message,
         }
+        elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+        logger.info("[chatbot.order] elapsed=%.2fms status=auth_required", elapsed_ms)
         return {
             "agent_outputs": agent_outputs,
             "requires_auth": True,
@@ -172,8 +178,8 @@ def order_agent_node(
 
     if db is None:
         message = (
-            "ขณะนี้ไม่สามารถเชื่อมต่อฐานข้อมูลคำสั่งซื้อได้ "
-            "กรุณาตรวจสอบรายละเอียดออเดอร์ล่าสุดได้ที่หน้า My Orders ครับ/ค่ะ"
+            "ตอนนี้ยูซุยังไม่สามารถเชื่อมต่อฐานข้อมูลคำสั่งซื้อได้ค้าบ\n"
+            "นุดตรวจสอบรายละเอียดออเดอร์ล่าสุดได้ที่หน้า My Orders น้าค้าบ"
             if thai
             else "Live order database access is unavailable right now. "
             "Please review your latest orders directly in My Orders."
@@ -185,6 +191,8 @@ def order_agent_node(
             "user_id": verified_user_id,
             "message": message,
         }
+        elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+        logger.info("[chatbot.order] elapsed=%.2fms status=db_unavailable", elapsed_ms)
         return {
             "agent_outputs": agent_outputs,
             "requires_auth": False,
@@ -197,8 +205,8 @@ def order_agent_node(
         if not order:
             # Neutral message: never confirm or reveal another user's order existence.
             message = (
-                f"ไม่พบคำสั่งซื้อหมายเลข {target_order_id} ในบัญชีของคุณ "
-                "กรุณาตรวจสอบหมายเลขคำสั่งซื้ออีกครั้งในหน้า My Orders ครับ/ค่ะ"
+                f"ยูซุไม่พบคำสั่งซื้อหมายเลข {target_order_id} ในบัญชีของนุดค้าบ\n"
+                "นุดลองตรวจสอบหมายเลขคำสั่งซื้ออีกครั้งในหน้า My Orders น้าค้าบ"
                 if thai
                 else f"Order '{target_order_id}' was not found in your account. "
                 "Please double-check the order ID in My Orders."
@@ -211,6 +219,8 @@ def order_agent_node(
                 "order_id": target_order_id,
                 "message": message,
             }
+            elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+            logger.info("[chatbot.order] elapsed=%.2fms status=not_found", elapsed_ms)
             return {
                 "agent_outputs": agent_outputs,
                 "requires_auth": False,
@@ -218,7 +228,7 @@ def order_agent_node(
             }
 
         header = (
-            "รายละเอียดคำสั่งซื้อของคุณ:"
+            "รายละเอียดคำสั่งซื้อของนุดค้าบ:"
             if thai
             else "Here are the details for your order:"
         )
@@ -232,6 +242,8 @@ def order_agent_node(
             "orders": [order],
             "message": message,
         }
+        elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+        logger.info("[chatbot.order] elapsed=%.2fms status=answered count=1", elapsed_ms)
         return {
             "agent_outputs": agent_outputs,
             "sources": sources,
@@ -242,8 +254,7 @@ def order_agent_node(
     orders = list_my_orders_db(db=db, user_id=verified_user_id, limit=5)
     if not orders:
         message = (
-            "ยังไม่พบคำสั่งซื้อในบัญชีของคุณครับ/ค่ะ "
-            "สามารถเลือกชมสินค้าทั้งหมดได้ที่หน้า Shop"
+            "ยูซุยังไม่พบคำสั่งซื้อในบัญชีของนุดค้าบ"
             if thai
             else "There are no orders in your account yet. "
             "Explore our latest pieces anytime in the Shop page."
@@ -256,6 +267,8 @@ def order_agent_node(
             "orders": [],
             "message": message,
         }
+        elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+        logger.info("[chatbot.order] elapsed=%.2fms status=empty count=0", elapsed_ms)
         return {
             "agent_outputs": agent_outputs,
             "requires_auth": False,
@@ -263,13 +276,16 @@ def order_agent_node(
         }
 
     header = (
-        f"พบคำสั่งซื้อล่าสุดของคุณ {len(orders)} รายการ:"
+        f"ยูซุพบคำสั่งซื้อล่าสุดของนุด {len(orders)} รายการค้าบ:"
         if thai
         else f"Here are your {len(orders)} most recent order(s):"
     )
     lines = [header] + [_format_single_order_line(o, thai) for o in orders]
     message = "\n".join(lines)
     sources = [{"type": "order", "order_id": o["id"], "status": o["status"]} for o in orders]
+
+    elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+    logger.info("[chatbot.order] elapsed=%.2fms status=answered count=%d", elapsed_ms, len(orders))
 
     agent_outputs = dict(state.get("agent_outputs") or {})
     agent_outputs["order"] = {

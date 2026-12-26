@@ -1,8 +1,12 @@
 # Secrets & Env
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 frontend/.env
+frontend/.env.*
+!frontend/.env.example
 frontend/.env.local
 
 # Database backups & local DB
@@ -36,6 +40,7 @@ frontend/.vite/
 # Local testing & agent logs
 testsprite_tests/
 .agent_runs/
+*.log
 
 # IDE & OS
 .vscode/

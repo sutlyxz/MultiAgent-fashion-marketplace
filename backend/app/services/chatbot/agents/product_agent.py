@@ -7,7 +7,9 @@ Never hallucinates prices, colors, variants, or stock quantities.
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from langchain_core.runnables import RunnableConfig
@@ -17,6 +19,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Product, Stock
 from app.routers.products import _format_product
 from app.services.chatbot.state import ChatbotState, get_latest_user_message
+
+logger = logging.getLogger(__name__)
 
 
 def _is_thai(text: str) -> bool:
@@ -216,8 +220,8 @@ def _format_product_reply(
     if not products:
         if thai:
             return (
-                "ไม่พบสินค้าที่ตรงกับเงื่อนไขของคุณในระบบตอนนี้ "
-                "สามารถลองค้นหาด้วยคำอื่น หรือเลือกชมคอลเลกชันทั้งหมดได้ที่หน้า Shop ครับ/ค่ะ"
+                "ยูซุไม่พบสินค้าที่ตรงกับเงื่อนไขของนุดในระบบตอนนี้ค้าบ\n"
+                "นุดลองค้นหาด้วยคำอื่น หรือเลือกชมคอลเลกชันทั้งหมดได้ที่หน้า Shop น้าค้าบ"
             )
         return (
             "We could not find any active products matching your request right now. "
@@ -284,6 +288,7 @@ def product_agent_node(
     config: Optional[RunnableConfig] = None,
 ) -> Dict[str, Any]:
     """Search real Product & Stock records from SQLAlchemy using extracted filters."""
+    t_start = time.perf_counter()
     query = get_latest_user_message(state.get("messages"))
     thai = _is_thai(query)
     configurable = (config or {}).get("configurable") or {}
@@ -291,8 +296,8 @@ def product_agent_node(
 
     if db is None:
         message = (
-            "ขณะนี้ไม่สามารถเชื่อมต่อฐานข้อมูลสินค้าได้ "
-            "กรุณาเลือกชมสินค้าและสต็อกล่าสุดได้โดยตรงที่หน้า Shop ครับ/ค่ะ"
+            "ตอนนี้ยูซุยังไม่สามารถเชื่อมต่อฐานข้อมูลสินค้าได้ค้าบ\n"
+            "นุดเลือกชมสินค้าและสต็อกล่าสุดได้โดยตรงที่หน้า Shop น้าค้าบ"
             if thai
             else "Live catalog database access is unavailable right now. "
             "Please browse our collection directly in the Shop page for accurate prices and stock."
@@ -304,6 +309,8 @@ def product_agent_node(
             "message": message,
             "products": [],
         }
+        elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+        logger.info("[chatbot.product] elapsed=%.2fms status=db_unavailable count=0", elapsed_ms)
         return {
             "agent_outputs": agent_outputs,
             "suggested_action": "BROWSE_CATALOG",
@@ -355,10 +362,14 @@ def product_agent_node(
         for p in products
     ]
 
+    status = "answered" if products else "not_found"
+    elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+    logger.info("[chatbot.product] elapsed=%.2fms status=%s count=%d", elapsed_ms, status, len(products))
+
     agent_outputs = dict(state.get("agent_outputs") or {})
     agent_outputs["product"] = {
         "agent": "product",
-        "status": "answered" if products else "not_found",
+        "status": status,
         "filters": filters,
         "products": products,
         "variant_checks": variant_checks,

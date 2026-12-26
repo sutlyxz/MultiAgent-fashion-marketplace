@@ -158,3 +158,18 @@ def test_product_and_general_graph_paths():
     assert general_res["next_agent"] == "general"
     assert general_res["final_response"]
     assert general_res["llm_mode"] == "fallback_no_key"
+
+
+def test_clean_yuzu_response_sanitizes_markdown_and_stray_thai_dash():
+    from app.services.chatbot.formatter import clean_yuzu_response
+
+    raw = "## **นโยบาย**\nคำ—สั่งซื้อ __รับประกัน__ 30 วัน\n\n\n- จัดส่งภายใน 3-5 วันค้าบ\n- รหัส #ord-alice-1001"
+    cleaned = clean_yuzu_response(raw)
+    assert "**" not in cleaned
+    assert "__" not in cleaned
+    assert "## " not in cleaned
+    assert "คำสั่งซื้อ" in cleaned
+    assert "รับประกัน 30 วัน" in cleaned
+    assert "\n\n\n" not in cleaned
+    assert "- จัดส่งภายใน 3-5 วันค้าบ" in cleaned
+    assert "ord-alice-1001" in cleaned
