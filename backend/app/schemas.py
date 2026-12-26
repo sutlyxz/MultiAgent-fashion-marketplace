@@ -204,11 +204,17 @@ class SimulatePaymentResponse(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     order_id: Optional[str] = None
+    session_id: Optional[str] = None
 
 class ChatResponse(BaseModel):
     response: str
-    escalation_required: bool
+    escalation_required: bool = False
     suggested_action: Optional[str] = None
+    agent_used: Optional[str] = None
+    sources: List[Dict[str, Any]] = Field(default_factory=list)
+    mode: Optional[str] = None
+    session_id: Optional[str] = None
+    requires_auth: bool = False
 
 class LogisticsCheckRequest(BaseModel):
     tracking_number: str

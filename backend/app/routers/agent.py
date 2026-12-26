@@ -6,6 +6,7 @@ SQLAlchemy (``Shipment``, ``SupportTicket``, ``Order``, ``OrderItem``,
 """
 
 from datetime import datetime, timezone
+from typing import Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_current_user, get_optional_current_user
 from app.db_connection import get_db
 from app.models import Claim, Order, OrderItem, Product, Shipment, SupportTicket
 from app.routers.seller import format_claim
@@ -26,14 +27,49 @@ from app.schemas import (
     LogisticsCheckResponse,
 )
 from app.services.ai_service import ai_service
+from app.services.chatbot import UserContext, run_chatbot
 
 router = APIRouter(prefix="/agent", tags=["AI Agent Workflows"])
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(payload: ChatRequest):
-    result = ai_service.generate_chat_response(payload.message, payload.order_id)
-    return result
+def chat(
+    payload: ChatRequest,
+    current_user: Optional[dict] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user:
+        user_context: UserContext = {
+            "is_authenticated": True,
+            "user_id": current_user["id"],
+            "email": current_user.get("email"),
+            "role": current_user.get("role"),
+            "name": current_user.get("name"),
+        }
+    else:
+        user_context = {"is_authenticated": False}
+
+    result = run_chatbot(
+        message=payload.message,
+        user_context=user_context,
+        db=db,
+        order_id=payload.order_id,
+        session_id=payload.session_id,
+    )
+
+    llm_mode = result.get("llm_mode") or "fallback_no_key"
+    mode = "live" if llm_mode == "live" else "mock"
+
+    return ChatResponse(
+        response=result.get("final_response") or "",
+        escalation_required=False,
+        suggested_action=result.get("suggested_action"),
+        agent_used=result.get("next_agent"),
+        sources=result.get("sources") or [],
+        mode=mode,
+        session_id=payload.session_id,
+        requires_auth=bool(result.get("requires_auth", False)),
+    )
 
 
 @router.post("/logistics/check-and-ticket", response_model=LogisticsCheckResponse)

@@ -1,6 +1,5 @@
 import logging
 from typing import Dict, Any, Optional
-from app.database import db
 
 logger = logging.getLogger(__name__)
 

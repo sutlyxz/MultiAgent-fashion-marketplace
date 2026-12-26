@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useMarketplace } from "../features/marketplace/MarketplaceContext";
+import { ChatWidget } from "./ChatWidget";
 
 export function SiteLayout() {
   const { cartCount, user, signOut } = useMarketplace();
@@ -244,6 +245,9 @@ export function SiteLayout() {
       <footer className="mt-auto border-t border-[#DDD8CE] bg-[#F6F3ED] px-5 py-6 text-center text-xs text-[#77766F]">
         <p>© 2026 Clothify. All rights reserved.</p>
       </footer>
+
+      {/* Floating AI Customer Support Concierge */}
+      <ChatWidget />
     </div>
   );
 }
