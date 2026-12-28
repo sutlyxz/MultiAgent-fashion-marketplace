@@ -10,4 +10,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping backend health endpoint
-        run: curl -f -s -o /dev/null -w "HTTP Status: %{http_code}\n" https://clothify-backend-0vii.onrender.com/health
+        run: |
+          curl -f -s -o /dev/null -w "HTTP Status: %{http_code}\n" https://clothify-backend-0vii.onrender.com/health
