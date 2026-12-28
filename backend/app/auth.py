@@ -112,6 +112,9 @@ def get_optional_current_user(
     return _format_user(user)
 
 
+ALLOWED_ROLES = ("buyer", "seller", "admin")
+
+
 def get_current_seller(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
@@ -119,5 +122,29 @@ def get_current_seller(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only sellers are authorized to perform this action",
+        )
+    return current_user
+
+
+def require_admin(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Allow access only to users whose DB-backed role is 'admin'."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required",
+        )
+    return current_user
+
+
+def require_non_admin(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Block admin accounts from customer/shopping actions."""
+    if current_user.get("role") == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin accounts cannot perform customer actions",
         )
     return current_user

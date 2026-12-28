@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import _format_user, get_current_seller, get_current_user
+from app.auth import _format_user, get_current_seller, require_non_admin
 from app.db_connection import get_db
 from app.models import Claim, CRMTag, Order, OrderItem, Product, Shipment, User, UserCRMTag
 from app.schemas import (
@@ -35,7 +35,7 @@ router = APIRouter(prefix="/seller", tags=["Seller Operations"])
 @router.post("/become-seller", response_model=UserResponse)
 def become_seller(
     payload: BecomeSellerRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_non_admin),
     db: Session = Depends(get_db),
 ):
     """Enable a single user account to open an active boutique atelier without admin approval."""

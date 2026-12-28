@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useMarketplace } from "../features/marketplace/MarketplaceContext";
 import { ChatWidget } from "./ChatWidget";
 
@@ -13,6 +13,11 @@ export function SiteLayout() {
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // Restrict authenticated admin accounts strictly to the Admin Dashboard workspace.
+  if (user?.role === "admin" && location.pathname !== "/login") {
+    return <Navigate to="/admin" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col">
@@ -67,6 +72,16 @@ export function SiteLayout() {
                 }
               >
                 Seller Studio
+              </NavLink>
+            )}
+            {user?.role === "admin" && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "text-ink font-semibold" : ""}`
+                }
+              >
+                Admin Dashboard
               </NavLink>
             )}
           </nav>
@@ -196,6 +211,19 @@ export function SiteLayout() {
                 }
               >
                 Seller Studio
+              </NavLink>
+            )}
+            {user?.role === "admin" && (
+              <NavLink
+                to="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `px-3 py-2.5 rounded font-sans text-xs uppercase tracking-[0.18em] transition-colors ${
+                    isActive ? "bg-ink text-paper font-semibold" : "text-ink/80 hover:bg-ink/5"
+                  }`
+                }
+              >
+                Admin Dashboard
               </NavLink>
             )}
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 
 logger = logging.getLogger(__name__)
 
-from app.auth import get_current_user
+from app.auth import get_current_user, require_non_admin
 from app.config import settings
 from app.db_connection import get_db
 from app.models import Order, OrderItem, Payment, Product, Shipment, Stock
@@ -373,7 +373,7 @@ def verify_payment_and_decrement_stock_db(
 @router.post("/create", response_model=OrderResponse)
 def create_order(
     payload: OrderCreateRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_non_admin),
     db_session: Session = Depends(get_db),
 ):
     if not payload.items:
@@ -524,7 +524,7 @@ def create_order(
 @router.post("/upload-slip", response_model=SlipUploadResponse)
 def upload_slip(
     payload: SlipUploadRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_non_admin),
     db_session: Session = Depends(get_db),
 ):
     stmt = (
@@ -691,7 +691,7 @@ def get_order(
 @router.post("/{order_id}/cancel", response_model=OrderResponse)
 def cancel_order(
     order_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_non_admin),
     db_session: Session = Depends(get_db),
 ):
     stmt = (
@@ -838,7 +838,7 @@ def cancel_order(
 def simulate_payment(
     order_id: str,
     payload: Optional[SimulatePaymentRequest] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_non_admin),
     db_session: Session = Depends(get_db),
 ):
     """Simulate payment for demonstration purposes.

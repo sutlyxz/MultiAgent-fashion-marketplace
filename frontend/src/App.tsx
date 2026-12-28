@@ -1,6 +1,12 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AdminLayout } from "./components/AdminLayout";
+import { AdminRoute } from "./components/AdminRoute";
 import { SiteLayout } from "./components/SiteLayout";
 import { MarketplaceProvider } from "./features/marketplace/MarketplaceContext";
+import { AdminOrdersPage } from "./pages/admin/AdminOrdersPage";
+import { AdminOverviewPage } from "./pages/admin/AdminOverviewPage";
+import { AdminProductsPage } from "./pages/admin/AdminProductsPage";
+import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
 import {
   CartPage,
   CheckoutPage,
@@ -41,6 +47,19 @@ export default function App() {
             <Route path="seller" element={<SellerProductsPage />} />
             <Route path="seller/products" element={<SellerProductsPage />} />
             <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route
+            path="admin"
+            element={
+              <AdminRoute>
+                <AdminLayout />
+              </AdminRoute>
+            }
+          >
+            <Route index element={<AdminOverviewPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

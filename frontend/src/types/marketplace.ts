@@ -71,7 +71,7 @@ export interface CartItem extends CartLine {
   lineTotal: number;
 }
 
-export type UserRole = "buyer" | "seller";
+export type UserRole = "buyer" | "seller" | "admin";
 
 export interface MockUser {
   id?: string;
