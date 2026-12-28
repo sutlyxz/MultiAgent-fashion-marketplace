@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 from jose import jwt
 
-BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 

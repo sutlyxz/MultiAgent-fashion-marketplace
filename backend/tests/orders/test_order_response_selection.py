@@ -22,7 +22,7 @@ from sqlalchemy import DateTime, create_engine
 from sqlalchemy.orm import class_mapper, configure_mappers, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
@@ -315,9 +315,10 @@ def test_revision_chain_is_linear():
         "c3a8e1b2f904": "7b2e4c1a9f30",
         "e4f1a2b3c5d6": "c3a8e1b2f904",
         "f5a2b3c4d5e6": "e4f1a2b3c5d6",
+        "a1b2c3d4e5f7": "f5a2b3c4d5e6",
     }
     heads = set(revisions) - {d for d in revisions.values() if d}
-    assert heads == {"f5a2b3c4d5e6"}
+    assert heads == {"a1b2c3d4e5f7"}
 
 
 def _parse_migration_ast(path):

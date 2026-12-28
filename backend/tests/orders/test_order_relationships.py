@@ -15,7 +15,7 @@ from sqlalchemy import DateTime
 from sqlalchemy.orm import configure_mappers, class_mapper
 
 
-BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 

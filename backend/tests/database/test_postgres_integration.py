@@ -27,11 +27,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+BACKEND_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-TESTS_DIR = os.path.dirname(__file__)
+TESTS_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 if TESTS_DIR not in sys.path:
     sys.path.insert(0, TESTS_DIR)
 
