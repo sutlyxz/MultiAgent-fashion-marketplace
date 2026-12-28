@@ -357,10 +357,19 @@ def test_admin_orders_list_detail_and_status_transitions(client):
     assert res_paid.status_code == 200
     assert [o["id"] for o in res_paid.json()] == ["order-paid-1"]
 
-    # Detail includes items
+    # Detail includes items + enriched buyer & seller store info
     res_detail = client.get("/api/admin/orders/order-paid-1", headers=headers)
     assert res_detail.status_code == 200
-    assert len(res_detail.json()["items"]) == 2
+    detail = res_detail.json()
+    assert detail["buyer_name"] == "Alice Buyer"
+    assert detail["buyer_email"] == "buyer@fashion.com"
+    assert len(detail["items"]) == 2
+    assert all(i["seller_store_name"] == "Maison Atelier" for i in detail["items"])
+    assert all(i["seller_email"] == "seller@fashion.com" for i in detail["items"])
+    assert {i["product_name"] for i in detail["items"]} == {
+        "Classic Cotton Tee",
+        "Silk Evening Shirt",
+    }
 
     # 404 detail
     assert client.get("/api/admin/orders/missing", headers=headers).status_code == 404
@@ -450,3 +459,152 @@ def test_admin_users_list_and_role_update(client):
         json={"role": "buyer"},
     )
     assert res_404.status_code == 404
+
+
+def test_admin_user_full_crud_and_protections(client):
+    headers = _auth_headers(client, "admin@fashion.com", "AdminPass123!")
+
+    # Create user -> 201, no password_hash
+    res_create = client.post(
+        "/api/admin/users",
+        headers=headers,
+        json={
+            "email": "fresh_seller@fashion.com",
+            "password": "FreshPassword123!",
+            "name": "Fresh Seller",
+            "role": "seller",
+            "store_name": "Fresh Studio",
+        },
+    )
+    assert res_create.status_code == 201
+    created = res_create.json()
+    assert created["email"] == "fresh_seller@fashion.com"
+    assert created["store_name"] == "Fresh Studio"
+    assert "password_hash" not in created
+    user_id = created["id"]
+
+    # Duplicate email -> 400
+    res_dup = client.post(
+        "/api/admin/users",
+        headers=headers,
+        json={
+            "email": "fresh_seller@fashion.com",
+            "password": "AnotherPassword123!",
+            "role": "buyer",
+        },
+    )
+    assert res_dup.status_code == 400
+
+    # Edit user details + password reset
+    res_edit = client.patch(
+        f"/api/admin/users/{user_id}",
+        headers=headers,
+        json={
+            "name": "Renamed Seller",
+            "store_name": "Renamed Studio",
+            "password": "NewPassword456!",
+        },
+    )
+    assert res_edit.status_code == 200
+    assert res_edit.json()["name"] == "Renamed Seller"
+    assert res_edit.json()["store_name"] == "Renamed Studio"
+    assert "password_hash" not in res_edit.json()
+
+    # Verify new password works
+    res_login = client.post(
+        "/api/auth/login",
+        json={"email": "fresh_seller@fashion.com", "password": "NewPassword456!"},
+    )
+    assert res_login.status_code == 200
+
+    # Self-demotion via PATCH /users/{id} -> 400
+    res_self_demote = client.patch(
+        "/api/admin/users/user-admin-1",
+        headers=headers,
+        json={"role": "buyer"},
+    )
+    assert res_self_demote.status_code == 400
+
+    # Self-delete -> 400
+    res_self_delete = client.delete(
+        "/api/admin/users/user-admin-1",
+        headers=headers,
+    )
+    assert res_self_delete.status_code == 400
+
+    # Delete user with existing orders -> 409 Conflict
+    res_conflict = client.delete("/api/admin/users/user-buyer-1", headers=headers)
+    assert res_conflict.status_code == 409
+
+    # Delete unreferenced user -> 200
+    res_del = client.delete(f"/api/admin/users/{user_id}", headers=headers)
+    assert res_del.status_code == 200
+    assert res_del.json()["success"] is True
+
+
+def test_admin_product_full_crud_and_hard_delete(client):
+    headers = _auth_headers(client, "admin@fashion.com", "AdminPass123!")
+
+    # Invalid seller_id -> 400
+    res_bad_seller = client.post(
+        "/api/admin/products",
+        headers=headers,
+        json={
+            "name": "Orphan Shirt",
+            "description": "No seller",
+            "category": "Shirts",
+            "price": 30.0,
+            "stock_quantity": 5,
+            "seller_id": "user-buyer-1",
+        },
+    )
+    assert res_bad_seller.status_code == 400
+
+    # Create valid product -> 201
+    res_create = client.post(
+        "/api/admin/products",
+        headers=headers,
+        json={
+            "name": "Linen Blazer",
+            "description": "Lightweight summer blazer",
+            "category": "Jackets",
+            "price": 180.0,
+            "stock_quantity": 12,
+            "seller_id": "user-seller-1",
+            "color": "Ivory",
+            "is_active": True,
+        },
+    )
+    assert res_create.status_code == 201
+    prod_id = res_create.json()["id"]
+    assert res_create.json()["store_name"] == "Maison Atelier"
+
+    # Full edit via PATCH
+    res_edit = client.patch(
+        f"/api/admin/products/{prod_id}",
+        headers=headers,
+        json={
+            "name": "Tailored Linen Blazer",
+            "description": "Updated description",
+            "category": "Jackets",
+            "price": 195.0,
+            "stock_quantity": 8,
+            "color": "Sand",
+            "is_active": False,
+        },
+    )
+    assert res_edit.status_code == 200
+    assert res_edit.json()["name"] == "Tailored Linen Blazer"
+    assert res_edit.json()["price"] == pytest.approx(195.0)
+    assert res_edit.json()["stock_quantity"] == 8
+    assert res_edit.json()["color"] == "Sand"
+    assert res_edit.json()["is_active"] is False
+
+    # Hard delete referenced product (prod-1 has OrderItem) -> 409 Conflict
+    res_conflict = client.delete("/api/admin/products/prod-1?hard=true", headers=headers)
+    assert res_conflict.status_code == 409
+
+    # Hard delete unreferenced product -> 200
+    res_hard_del = client.delete(f"/api/admin/products/{prod_id}?hard=true", headers=headers)
+    assert res_hard_del.status_code == 200
+    assert res_hard_del.json()["deleted"] is True

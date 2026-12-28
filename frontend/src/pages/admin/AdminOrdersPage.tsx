@@ -28,6 +28,17 @@ function statusBadgeClass(status: AdminOrderStatus): string {
   }
 }
 
+function uniqueStores(order: AdminOrder): string {
+  const stores = Array.from(
+    new Set(
+      order.items
+        .map((i) => i.seller_store_name || i.seller_email)
+        .filter((s): s is string => Boolean(s)),
+    ),
+  );
+  return stores.length > 0 ? stores.join(", ") : "—";
+}
+
 export function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,10 +147,10 @@ export function AdminOrdersPage() {
             <thead className="border-b border-borderIvory text-[11px] uppercase tracking-[0.16em] text-ink/60 bg-paper/60">
               <tr>
                 <th className="px-5 py-3">Order ID</th>
-                <th className="px-5 py-3">Items</th>
+                <th className="px-5 py-3">Buyer</th>
+                <th className="px-5 py-3">Store(s)</th>
                 <th className="px-5 py-3">Total</th>
                 <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Created</th>
                 <th className="px-5 py-3">Transition</th>
                 <th className="px-5 py-3 text-right">Details</th>
               </tr>
@@ -153,7 +164,13 @@ export function AdminOrdersPage() {
                     <td className="px-5 py-3.5 font-mono text-xs text-ink">
                       {order.id.slice(0, 12)}…
                     </td>
-                    <td className="px-5 py-3.5 text-ink/75">{order.items.length}</td>
+                    <td className="px-5 py-3.5">
+                      <p className="font-medium text-ink">{order.buyer_name || "—"}</p>
+                      <p className="text-xs text-ink/60">{order.buyer_email || order.user_id}</p>
+                    </td>
+                    <td className="px-5 py-3.5 text-ink/75 text-xs">
+                      {uniqueStores(order)}
+                    </td>
                     <td className="px-5 py-3.5 font-medium">
                       {formatCurrency(order.total_amount)}
                     </td>
@@ -165,9 +182,6 @@ export function AdminOrdersPage() {
                       >
                         {order.status}
                       </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-xs text-ink/65">
-                      {new Date(order.created_at).toLocaleDateString()}
                     </td>
                     <td className="px-5 py-3.5">
                       {isTerminal ? (
@@ -244,7 +258,7 @@ export function AdminOrdersPage() {
               <Loading label="Loading order details…" />
             ) : selectedOrder ? (
               <div className="mt-5 space-y-5 text-sm">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <p className="eyebrow">Status</p>
                     <p className="mt-1 font-medium text-ink">{selectedOrder.status}</p>
@@ -256,9 +270,12 @@ export function AdminOrdersPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="eyebrow">User ID</p>
-                    <p className="mt-1 font-mono text-xs text-ink/75 break-all">
-                      {selectedOrder.user_id}
+                    <p className="eyebrow">Buyer</p>
+                    <p className="mt-1 font-medium text-ink">
+                      {selectedOrder.buyer_name || "—"}
+                    </p>
+                    <p className="text-xs text-ink/60 break-all">
+                      {selectedOrder.buyer_email || selectedOrder.user_id}
                     </p>
                   </div>
                 </div>
@@ -269,15 +286,26 @@ export function AdminOrdersPage() {
                     {selectedOrder.items.map((item) => (
                       <div
                         key={item.id}
-                        className="px-4 py-3 flex items-center justify-between gap-4"
+                        className="px-4 py-3 flex items-start justify-between gap-4"
                       >
                         <div>
-                          <p className="font-mono text-xs text-ink">{item.product_id}</p>
+                          <p className="font-medium text-ink">
+                            {item.product_name || item.product_id}
+                          </p>
+                          <p className="text-xs text-ink/65 mt-0.5">
+                            Store:{" "}
+                            <span className="font-medium text-ink">
+                              {item.seller_store_name || item.seller_email || "—"}
+                            </span>
+                            {item.seller_email && item.seller_store_name
+                              ? ` (${item.seller_email})`
+                              : ""}
+                          </p>
                           <p className="text-xs text-ink/60">
                             Variant: {item.variant_key} × {item.quantity}
                           </p>
                         </div>
-                        <p className="font-medium">
+                        <p className="font-medium shrink-0">
                           {formatCurrency(item.unit_price * item.quantity)}
                         </p>
                       </div>

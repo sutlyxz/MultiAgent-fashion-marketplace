@@ -67,16 +67,35 @@ export interface AdminProductListParams {
   offset?: number;
 }
 
+export interface AdminProductCreatePayload {
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  stock_quantity: number;
+  seller_id: string;
+  image_url?: string | null;
+  color?: string | null;
+  is_active?: boolean;
+}
+
 export interface AdminProductUpdatePayload {
+  name?: string;
+  description?: string;
+  category?: string;
   stock_quantity?: number;
   price?: number;
+  image_url?: string | null;
+  color?: string | null;
   is_active?: boolean;
+  seller_id?: string;
 }
 
 export interface AdminProductDeleteResponse {
   success: boolean;
   id: string;
-  is_active: boolean;
+  is_active?: boolean;
+  deleted?: boolean;
   message: string;
 }
 
@@ -87,11 +106,17 @@ export interface AdminOrderItem {
   variant_key: string;
   quantity: number;
   unit_price: number;
+  product_name?: string | null;
+  seller_id?: string | null;
+  seller_store_name?: string | null;
+  seller_email?: string | null;
 }
 
 export interface AdminOrder {
   id: string;
   user_id: string;
+  buyer_name?: string | null;
+  buyer_email?: string | null;
   status: AdminOrderStatus;
   total_amount: number;
   created_at: string;
@@ -115,6 +140,28 @@ export interface AdminUser {
   created_at: string;
   name: string | null;
   store_name: string | null;
+}
+
+export interface AdminUserCreatePayload {
+  email: string;
+  password: string;
+  name?: string | null;
+  role: UserRole;
+  store_name?: string | null;
+}
+
+export interface AdminUserUpdatePayload {
+  email?: string;
+  password?: string;
+  name?: string | null;
+  role?: UserRole;
+  store_name?: string | null;
+}
+
+export interface AdminDeleteResponse {
+  success: boolean;
+  id: string;
+  message: string;
 }
 
 export interface AdminUserListParams {

@@ -265,14 +265,70 @@ class AdminStatsResponse(BaseModel):
     low_stock_threshold: int
 
 
+class AdminProductCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    description: str = Field(..., min_length=1)
+    category: str = Field(..., min_length=1, max_length=100)
+    price: float = Field(..., ge=0)
+    stock_quantity: int = Field(0, ge=0)
+    seller_id: str
+    image_url: Optional[str] = Field(None, max_length=1024)
+    color: Optional[str] = Field(None, max_length=50)
+    is_active: bool = True
+
+
 class AdminProductUpdateRequest(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = Field(None, min_length=1)
+    category: Optional[str] = Field(None, min_length=1, max_length=100)
     stock_quantity: Optional[int] = Field(None, ge=0)
     price: Optional[float] = Field(None, ge=0)
+    image_url: Optional[str] = Field(None, max_length=1024)
+    color: Optional[str] = Field(None, max_length=50)
     is_active: Optional[bool] = None
+    seller_id: Optional[str] = None
+
+
+class AdminOrderItemResponse(OrderItemResponse):
+    product_name: Optional[str] = None
+    seller_id: Optional[str] = None
+    seller_store_name: Optional[str] = None
+    seller_email: Optional[str] = None
+
+
+class AdminOrderResponse(BaseModel):
+    id: str
+    user_id: str
+    buyer_name: Optional[str] = None
+    buyer_email: Optional[str] = None
+    status: str
+    total_amount: float
+    created_at: datetime
+    updated_at: datetime
+    items: List[AdminOrderItemResponse]
+    payment: Optional[Dict[str, Any]] = None
+    shipment: Optional[Dict[str, Any]] = None
+    shipments: Optional[List[Dict[str, Any]]] = None
 
 
 class AdminOrderStatusUpdateRequest(BaseModel):
     status: str = Field(..., max_length=30)
+
+
+class AdminUserCreateRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(..., min_length=1)
+    name: Optional[str] = Field(None, max_length=255)
+    role: str = Field("buyer", max_length=20)
+    store_name: Optional[str] = Field(None, max_length=255)
+
+
+class AdminUserUpdateRequest(BaseModel):
+    email: Optional[EmailStr] = None
+    password: Optional[str] = Field(None, min_length=1)
+    name: Optional[str] = Field(None, max_length=255)
+    role: Optional[str] = Field(None, max_length=20)
+    store_name: Optional[str] = Field(None, max_length=255)
 
 
 class AdminUserRoleUpdateRequest(BaseModel):

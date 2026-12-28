@@ -1,14 +1,18 @@
 import type {
+  AdminDeleteResponse,
   AdminOrder,
   AdminOrderListParams,
   AdminOrderStatus,
   AdminProduct,
+  AdminProductCreatePayload,
   AdminProductDeleteResponse,
   AdminProductListParams,
   AdminProductUpdatePayload,
   AdminStatsResponse,
   AdminUser,
+  AdminUserCreatePayload,
   AdminUserListParams,
+  AdminUserUpdatePayload,
 } from "../types/admin";
 import type { UserRole } from "../types/marketplace";
 import { apiUrl } from "./apiClient";
@@ -83,6 +87,15 @@ export const adminService = {
     return handleResponse<AdminProduct[]>(response, "Failed to load products.");
   },
 
+  async createProduct(payload: AdminProductCreatePayload): Promise<AdminProduct> {
+    const response = await fetch(apiUrl("/api/admin/products"), {
+      method: "POST",
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<AdminProduct>(response, "Failed to create product.");
+  },
+
   async updateProduct(
     productId: string,
     payload: AdminProductUpdatePayload,
@@ -95,14 +108,18 @@ export const adminService = {
     return handleResponse<AdminProduct>(response, "Failed to update product.");
   },
 
-  async deactivateProduct(productId: string): Promise<AdminProductDeleteResponse> {
-    const response = await fetch(apiUrl(`/api/admin/products/${productId}`), {
+  async deactivateProduct(
+    productId: string,
+    hard = false,
+  ): Promise<AdminProductDeleteResponse> {
+    const query = hard ? "?hard=true" : "";
+    const response = await fetch(apiUrl(`/api/admin/products/${productId}${query}`), {
       method: "DELETE",
       headers: getAuthHeaders(),
     });
     return handleResponse<AdminProductDeleteResponse>(
       response,
-      "Failed to deactivate product.",
+      "Failed to delete product.",
     );
   },
 
@@ -153,6 +170,27 @@ export const adminService = {
     return handleResponse<AdminUser[]>(response, "Failed to load users.");
   },
 
+  async createUser(payload: AdminUserCreatePayload): Promise<AdminUser> {
+    const response = await fetch(apiUrl("/api/admin/users"), {
+      method: "POST",
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<AdminUser>(response, "Failed to create user.");
+  },
+
+  async updateUser(
+    userId: string,
+    payload: AdminUserUpdatePayload,
+  ): Promise<AdminUser> {
+    const response = await fetch(apiUrl(`/api/admin/users/${userId}`), {
+      method: "PATCH",
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<AdminUser>(response, "Failed to update user.");
+  },
+
   async updateUserRole(userId: string, role: UserRole): Promise<AdminUser> {
     const response = await fetch(apiUrl(`/api/admin/users/${userId}/role`), {
       method: "PATCH",
@@ -160,5 +198,13 @@ export const adminService = {
       body: JSON.stringify({ role }),
     });
     return handleResponse<AdminUser>(response, "Failed to update user role.");
+  },
+
+  async deleteUser(userId: string): Promise<AdminDeleteResponse> {
+    const response = await fetch(apiUrl(`/api/admin/users/${userId}`), {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    return handleResponse<AdminDeleteResponse>(response, "Failed to delete user.");
   },
 };
