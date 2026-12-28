@@ -49,3 +49,8 @@ def root():
         "message": "Welcome to the Fashion Marketplace API",
         "docs_url": "/docs"
     }
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
