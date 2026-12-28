@@ -20,6 +20,7 @@ MIGRATION_PATH = os.path.normpath(
     os.path.join(
         os.path.dirname(__file__),
         "..",
+        "..",
         "migrations",
         "versions",
         "f5a2b3c4d5e6_add_case_insensitive_unique_store_name.py",

@@ -21,6 +21,7 @@ MIGRATION_PATH = os.path.normpath(
     os.path.join(
         os.path.dirname(__file__),
         "..",
+        "..",
         "migrations",
         "versions",
         "e4f1a2b3c5d6_add_seller_shipments.py",
