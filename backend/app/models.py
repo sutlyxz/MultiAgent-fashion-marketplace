@@ -18,6 +18,7 @@ from typing import List, Optional
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -46,14 +47,18 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_uuid)
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    # Existing roles are "buyer" and "seller"; kept as a string to match the API.
-    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Valid roles are "buyer", "seller", and "admin"; kept as a string to match the API.
+    role: Mapped[str] = mapped_column(String(20), nullable=False, server_default="buyer")
     name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     store_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
+        CheckConstraint(
+            "role IN ('buyer', 'seller', 'admin')",
+            name="ck_users_role_valid",
+        ),
         Index(
             "uq_users_store_name_lower",
             func.lower(store_name),

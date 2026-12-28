@@ -109,7 +109,7 @@ def login(
             detail="Incorrect email or password",
         )
 
-    access_token = create_access_token(data={"sub": user.email})
+    access_token = create_access_token(data={"sub": user.email, "role": user.role})
     return {
         "access_token": access_token,
         "token_type": "bearer",
