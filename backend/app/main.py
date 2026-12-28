@@ -2,7 +2,7 @@ import logging
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth, products, checkout, orders, agent, seller
+from app.routers import auth, products, checkout, orders, agent, seller, admin
 
 # Ensure [chatbot] INFO timing logs appear in the uvicorn terminal locally.
 _chatbot_logger = logging.getLogger("app.services.chatbot")
@@ -41,6 +41,7 @@ app.include_router(checkout.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
 app.include_router(seller.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 
 @app.get("/")
 def root():

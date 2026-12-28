@@ -253,3 +253,27 @@ class CRMTagResponse(BaseModel):
     seller_id: str
     name: str
     created_at: datetime
+
+
+class AdminStatsResponse(BaseModel):
+    total_revenue: float
+    total_orders: int
+    orders_by_status: Dict[str, int]
+    total_users: int
+    users_by_role: Dict[str, int]
+    low_stock_product_count: int
+    low_stock_threshold: int
+
+
+class AdminProductUpdateRequest(BaseModel):
+    stock_quantity: Optional[int] = Field(None, ge=0)
+    price: Optional[float] = Field(None, ge=0)
+    is_active: Optional[bool] = None
+
+
+class AdminOrderStatusUpdateRequest(BaseModel):
+    status: str = Field(..., max_length=30)
+
+
+class AdminUserRoleUpdateRequest(BaseModel):
+    role: str = Field(..., max_length=20)
