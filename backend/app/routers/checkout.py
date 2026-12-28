@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_current_user, require_non_admin
 from app.db_connection import get_db
 from app.models import CheckoutSession, Product, Stock
 from app.schemas import FastLinkRequest, FastLinkResponse, FastLinkSessionResponse
@@ -22,7 +22,7 @@ def _hash_token(token: str) -> str:
 @router.post("/fast-link", response_model=FastLinkResponse)
 def create_fast_link(
     payload: FastLinkRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_non_admin),
     db: Session = Depends(get_db),
 ):
     if payload.quantity <= 0:

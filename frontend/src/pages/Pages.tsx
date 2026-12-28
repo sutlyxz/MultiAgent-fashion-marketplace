@@ -1286,7 +1286,7 @@ function PasswordEyeOffIcon({ className = "w-4 h-4" }: { className?: string }) {
 }
 
 export function LoginPage() {
-  const { signIn } = useMarketplace();
+  const { signIn, user } = useMarketplace();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -1341,12 +1341,26 @@ export function LoginPage() {
     setLoading(true);
     try {
       await signIn(email.trim(), password);
+      try {
+        const stored = window.localStorage.getItem("clothify_active_user");
+        const parsed = stored ? (JSON.parse(stored) as { role?: string }) : null;
+        if (parsed?.role === "admin") {
+          navigate("/admin", { replace: true });
+          return;
+        }
+      } catch {
+        // Fallback to default navigation below
+      }
       navigate(searchParams.get("next") || "/account/profile");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to sign in.");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (user?.role === "admin") {
+    return <Navigate to="/admin" replace />;
   }
 
   return (

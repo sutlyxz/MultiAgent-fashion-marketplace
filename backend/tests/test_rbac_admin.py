@@ -258,3 +258,128 @@ def test_seed_admin_main_fails_fast_when_env_missing(monkeypatch):
     monkeypatch.setenv("ADMIN_EMAIL", "admin@fashion.com")
     monkeypatch.setenv("ADMIN_PASSWORD", "   ")
     assert seed_admin_main() == 1
+
+
+def _seed_product_for_purchase(session):
+    from decimal import Decimal
+    from app.models import Product, Stock
+
+    now = datetime.now(timezone.utc)
+    product = Product(
+        id="prod-purchase-1",
+        name="Test Jacket",
+        description="Jacket for purchase RBAC test",
+        price=Decimal("100.00"),
+        stock_quantity=5,
+        category="Jackets",
+        seller_id="user-seller-1",
+        is_active=True,
+    )
+    stock = Stock(
+        id="stock-purchase-1",
+        product_id=product.id,
+        variant_key="M",
+        available_quantity=5,
+        updated_at=now,
+    )
+    session.add_all([product, stock])
+    session.commit()
+
+
+@pytest.mark.parametrize(
+    "method,path,payload",
+    [
+        (
+            "POST",
+            "/api/orders/create",
+            {"items": [{"product_id": "prod-purchase-1", "variant_key": "M", "quantity": 1}]},
+        ),
+        (
+            "POST",
+            "/api/orders/upload-slip",
+            {"order_id": "any-order", "slip_reference": "SLIP-123"},
+        ),
+        ("POST", "/api/orders/any-order/cancel", {}),
+        ("POST", "/api/orders/any-order/simulate-payment", {}),
+        (
+            "POST",
+            "/api/checkout/fast-link",
+            {"product_id": "prod-purchase-1", "variant_key": "M", "quantity": 1},
+        ),
+        (
+            "POST",
+            "/api/seller/become-seller",
+            {"store_name": "Illegal Admin Store"},
+        ),
+    ],
+)
+def test_admin_blocked_from_customer_actions(test_db_session, method, path, payload):
+    _seed_product_for_purchase(test_db_session)
+
+    def _override_get_db():
+        try:
+            yield test_db_session
+        finally:
+            pass
+
+    main_app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(main_app) as client:
+            token = _login(client, "admin@fashion.com", "AdminPass123!")
+            res = client.request(
+                method,
+                path,
+                json=payload,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+    finally:
+        main_app.dependency_overrides.clear()
+
+    assert res.status_code == 403
+    assert res.json() == {"detail": "Admin accounts cannot perform customer actions"}
+
+
+def test_buyer_and_seller_can_still_purchase_and_become_seller(test_db_session):
+    _seed_product_for_purchase(test_db_session)
+
+    def _override_get_db():
+        try:
+            yield test_db_session
+        finally:
+            pass
+
+    main_app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(main_app) as client:
+            # Buyer can create order and fast-link checkout
+            buyer_token = _login(client, "buyer@fashion.com", "BuyerPass123!")
+            buyer_headers = {"Authorization": f"Bearer {buyer_token}"}
+
+            res_order = client.post(
+                "/api/orders/create",
+                json={
+                    "items": [
+                        {"product_id": "prod-purchase-1", "variant_key": "M", "quantity": 1}
+                    ]
+                },
+                headers=buyer_headers,
+            )
+            assert res_order.status_code == 200
+
+            res_fl = client.post(
+                "/api/checkout/fast-link",
+                json={"product_id": "prod-purchase-1", "variant_key": "M", "quantity": 1},
+                headers=buyer_headers,
+            )
+            assert res_fl.status_code == 200
+
+            # Buyer can become seller
+            res_seller = client.post(
+                "/api/seller/become-seller",
+                json={"store_name": "Buyer Turned Atelier"},
+                headers=buyer_headers,
+            )
+            assert res_seller.status_code == 200
+            assert res_seller.json()["role"] == "seller"
+    finally:
+        main_app.dependency_overrides.clear()

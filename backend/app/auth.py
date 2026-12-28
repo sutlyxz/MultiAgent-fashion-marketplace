@@ -136,3 +136,15 @@ def require_admin(
             detail="Admin privileges required",
         )
     return current_user
+
+
+def require_non_admin(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Block admin accounts from customer/shopping actions."""
+    if current_user.get("role") == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin accounts cannot perform customer actions",
+        )
+    return current_user
